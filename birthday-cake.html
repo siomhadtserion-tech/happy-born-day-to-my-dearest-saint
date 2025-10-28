@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy 23 Days Around the Sun — Blow Out the Candles</title>
+  <style>
+    :root{--bg:#FFF7F0;--cake:#3b2f2f;--frost:#2d1f1f;--fondant:#ffffff}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff 0%,#ffecec 50%);}
+    .stage{width:920px;max-width:96vw;padding:24px;border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,0.12);background:linear-gradient(180deg,#fff,#fffaf2);position:relative;overflow:hidden}
+    h1{font-size:20px;margin:0 0 12px;text-align:center;color:#3b2f2f}
+
+    /* cake */
+    .cake-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+    .cake{width:760px;max-width:82vw;height:300px;position:relative;border-radius:40px;display:flex;align-items:flex-end;justify-content:center}
+    .cake-base{width:88%;height:190px;background:linear-gradient(180deg,var(--cake),#482f2f);border-radius:26px;box-shadow:inset 0 -10px 30px rgba(0,0,0,0.25)}
+    .frosting{position:absolute;top:28%;left:50%;transform:translateX(-50%);width:84%;height:120px;border-radius:24px;background:linear-gradient(180deg,var(--frost),#6b4c4c);box-shadow:0 6px 20px rgba(0,0,0,0.12)}
+    .fondant-topper{position:absolute;top:10%;left:50%;transform:translateX(-50%);width:74%;height:90px;border-radius:14px;background:var(--fondant);display:flex;align-items:center;justify-content:center;font-weight:700;color:#3b2f2f;letter-spacing:0.6px;font-size:20px}
+
+    /* candles */
+    .candles{position:absolute;top:6%;left:50%;transform:translateX(-50%);width:82%;height:120px;display:flex;align-items:flex-start;justify-content:space-between;padding:0 10px}
+    .candle{width:10px;height:44px;background:linear-gradient(180deg,#ffeab0,#ffd87d);border-radius:4px;position:relative;display:flex;align-items:flex-start;justify-content:center}
+    .candle::after{content:'';position:absolute;top:-10px;width:18px;height:8px;background:#fff3;border-radius:6px}
+    .flame{width:16px;height:24px;position:absolute;top:-30px;border-radius:50% 50% 50% 50%;transform-origin:center bottom;filter:drop-shadow(0 6px 8px rgba(255,160,0,0.18));}
+    .flame-inner{position:absolute;left:3px;top:4px;width:10px;height:16px;border-radius:50%;background:linear-gradient(180deg,#ffd54a,#ff8c00);mix-blend-mode:screen;transform:translateY(0);}
+    .flame-outer{width:16px;height:24px;border-radius:50%;background:linear-gradient(180deg,#fff38d,#ffb74d)}
+
+    .extinguished .flame{opacity:0;transform:translateY(-6px) scale(0.2);transition:opacity 600ms ease, transform 600ms ease}
+    .flame{transition:transform 160ms ease;animation:wiggle 900ms ease-in-out infinite}
+    @keyframes wiggle{0%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}100%{transform:rotate(-3deg)}}
+
+    /* puff */
+    .puff{position:absolute;pointer-events:none;opacity:0;transform:scale(0.6);transition:opacity 400ms ease, transform 600ms ease}
+    .puff.show{opacity:1;transform:scale(1);}
+
+    /* confetti */
+    .confetti{position:absolute;inset:0;pointer-events:none}
+    .controls{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+    .btn{background:#fff;padding:10px 14px;border-radius:12px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .status{font-size:13px;color:#5b4b4b;margin-left:8px}
+
+    /* footer */
+    .note{margin-top:10px;text-align:center;color:#6b5050;font-size:13px}
+
+    /* playful rounded look for everything */
+    .rounded {border-radius:16px}
+
+    @media (max-width:600px){.cake{height:220px}.cake-base{height:150px}.fondant-topper{font-size:14px;height:64px}}
+  </style>
+</head>
+<body>
+  <div class="stage rounded">
+    <h1>Blow to extinguish — "Happy 23 days around the sun, my love!"</h1>
+
+    <div class="cake-wrap">
+      <div class="cake" id="cake">
+        <div class="frosting"></div>
+        <div class="cake-base"></div>
+        <div class="fondant-topper">Happy 23 days around the sun, my love!</div>
+
+        <div class="candles" id="candles"></div>
+        <canvas id="confettiCanvas" class="confetti"></canvas>
+
+        <!-- puff template -->
+        <svg id="puffTemplate" width="0" height="0" style="position:absolute;pointer-events:none">
+          <defs>
+            <g id="puff">
+              <ellipse rx="16" ry="8" fill="#ddd" opacity="0.9"></ellipse>
+            </g>
+          </defs>
+        </svg>
+
+      </div>
+
+      <div class="controls">
+        <button id="startBtn" class="btn">Start microphone</button>
+        <button id="resetBtn" class="btn">Reset candles</button>
+        <button id="manualBtn" class="btn">Blow (manual)</button>
+        <div class="status" id="status">Microphone inactive</div>
+      </div>
+      <div class="note">Allow microphone when prompted. If your browser blocks mic access, click "Blow (manual)" to simulate.</div>
+    </div>
+  </div>
+
+  <script>
+    // Build 23 candles
+    const CANDLES = 23;
+    const candlesContainer = document.getElementById('candles');
+    const candleEls = [];
+
+    for(let i=0;i<CANDLES;i++){
+      const c = document.createElement('div');
+      c.className='candle';
+      const flame = document.createElement('div');
+      flame.className='flame';
+      flame.innerHTML = '<div class="flame-outer"></div><div class="flame-inner"></div>';
+      c.appendChild(flame);
+      candlesContainer.appendChild(c);
+      candleEls.push(c);
+    }
+
+    function extinguishAll(){
+      candleEls.forEach((c,i)=>{
+        if(!c.classList.contains('extinguished')){
+          c.classList.add('extinguished');
+          spawnPuff(c);
+        }
+      });
+      startConfetti();
+    }
+
+    function resetAll(){
+      candleEls.forEach(c=>c.classList.remove('extinguished'));
+      stopConfetti();
+    }
+
+    // puff animation
+    function spawnPuff(candle){
+      const rect = candle.getBoundingClientRect();
+      const stageRect = document.querySelector('.stage').getBoundingClientRect();
+      const puff = document.createElement('div');
+      puff.className='puff';
+      puff.style.left = (rect.left - stageRect.left + rect.width/2) + 'px';
+      puff.style.top = (rect.top - stageRect.top - 6) + 'px';
+      puff.innerHTML = '<svg width="60" height="28" viewBox="0 0 60 28"><ellipse cx="30" cy="14" rx="28" ry="10" fill="#ddd" opacity="0.9"/></svg>';
+      document.querySelector('.cake').appendChild(puff);
+      requestAnimationFrame(()=>puff.classList.add('show'));
+      setTimeout(()=>{puff.classList.remove('show'); setTimeout(()=>puff.remove(),700)},900);
+    }
+
+    // Confetti simple engine
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const ctx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiRunning = false;
+
+    function resizeCanvas(){
+      confettiCanvas.width = confettiCanvas.clientWidth || confettiCanvas.offsetWidth;
+      confettiCanvas.height = confettiCanvas.clientHeight || confettiCanvas.offsetHeight;
+    }
+    window.addEventListener('resize',resizeCanvas);
+    resizeCanvas();
+
+    function startConfetti(){
+      confettiRunning = true;
+      confettiPieces = Array.from({length:70}).map(()=>createPiece());
+      requestAnimationFrame(loopConfetti);
+      setTimeout(()=>{confettiRunning=false},4000);
+    }
+    function stopConfetti(){confettiPieces=[];drawClear();}
+
+    function createPiece(){
+      return {x:Math.random()*confettiCanvas.width,y:Math.random()*-confettiCanvas.height/2,vy:1+Math.random()*3,rotation:Math.random()*360,w:6+Math.random()*10,h:6+Math.random()*10,spin:Math.random()*6,shape:Math.random()>0.5? 'rect':'circle'}
+    }
+    function loopConfetti(){
+      drawClear();
+      for(const p of confettiPieces){
+        p.y += p.vy; p.x += Math.sin(p.rotation*Math.PI/180)*0.6; p.rotation += p.spin;
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rotation*Math.PI/180);
+        if(p.shape==='rect') ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); else ctx.beginPath(), ctx.arc(0,0,p.w/2,0,Math.PI*2), ctx.fill();
+        ctx.restore();
+        if(p.y > confettiCanvas.height+40) p.y = -20;
+      }
+      if(confettiRunning) requestAnimationFrame(loopConfetti);
+    }
+    function drawClear(){ ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height); ctx.fillStyle='#f6a7a7' }
+
+    // Audio input and blow detection
+    let audioContext, analyser, micStream, dataArr, rafId;
+    const startBtn = document.getElementById('startBtn');
+    const status = document.getElementById('status');
+    const manualBtn = document.getElementById('manualBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    startBtn.addEventListener('click', async ()=>{
+      if(audioContext) return;
+      try{
+        audioContext = new (window.AudioContext||window.webkitAudioContext)();
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        micStream = audioContext.createMediaStreamSource(stream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        micStream.connect(analyser);
+        dataArr = new Uint8Array(analyser.frequencyBinCount);
+        status.textContent = 'Microphone active — blow toward your mic!';
+        startListening();
+      }catch(e){
+        console.error(e);status.textContent='Microphone unavailable or blocked';
+      }
+    });
+
+    function startListening(){
+      let lastVolumes = [];
+      function tick(){
+        analyser.getByteFrequencyData(dataArr);
+        // compute low-frequency energy (first ~20 bins) and overall RMS
+        let lowSum=0; for(let i=0;i<30;i++) lowSum += dataArr[i];
+        let avgLow = lowSum/30;
+        let rms=0; for(let i=0;i<dataArr.length;i++){const v=dataArr[i]/255; rms += v*v;} rms = Math.sqrt(rms/dataArr.length);
+        lastVolumes.push(avgLow);
+        if(lastVolumes.length>8) lastVolumes.shift();
+        const mean = lastVolumes.reduce((a,b)=>a+b,0)/lastVolumes.length;
+        // Blow detection heuristic: low-frequency spike and above baseline
+        if(avgLow > Math.max(60, mean*1.8) && rms > 0.06){
+          // detected blow
+          extinguishAll();
+          // stop listening briefly to avoid multiple triggers
+          setTimeout(()=>{
+            lastVolumes=[];
+          },1200);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    manualBtn.addEventListener('click',()=>{
+      extinguishAll();
+    });
+    resetBtn.addEventListener('click',()=>{
+      resetAll(); status.textContent='Candles reset — try blowing again!';
+    });
+
+    // Stop audio when page is closed/unloaded
+    window.addEventListener('beforeunload',()=>{ if(rafId) cancelAnimationFrame(rafId); if(audioContext) audioContext.close(); });
+
+    // Accessibility: allow clicking a candle to toggle
+    candlesContainer.addEventListener('click',(e)=>{
+      const c = e.target.closest('.candle');
+      if(!c) return; c.classList.toggle('extinguished'); if(c.classList.contains('extinguished')) spawnPuff(c);
+    });
+
+    // initial small animation: gently float flames
+    setTimeout(()=>{document.querySelectorAll('.flame').forEach((f,i)=>f.style.animationDelay=(i%5)*40+'ms')},100);
+
+  </script>
+</body>
+</html>
